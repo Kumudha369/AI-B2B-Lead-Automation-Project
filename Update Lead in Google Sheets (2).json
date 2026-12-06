@@ -1,0 +1,488 @@
+{
+  "name": "Update Lead in Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "=everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1sysjzGzV4MxMv89gTWMw_WW0R-SaZUlp6F7Qa1fSjh0",
+          "mode": "list",
+          "cachedResultName": "B2B Sales Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sysjzGzV4MxMv89gTWMw_WW0R-SaZUlp6F7Qa1fSjh0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sysjzGzV4MxMv89gTWMw_WW0R-SaZUlp6F7Qa1fSjh0/edit#gid=0"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b462ff07-78b6-49dc-9005-fe8f1973414a",
+      "name": "Google Sheets Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "wM1ehMwx1KrZT2tD",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        864,
+        208
+      ],
+      "id": "97beed7d-5434-4c18-bf86-545cc77fc957",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "t3Q1qwPU9MHv6uck",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json[\"Company URL\"] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6df8d0cd-8370-4da1-9e99-e4faea2f2242",
+      "name": "Get Company Website"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "company_text",
+              "cssSelector": "body"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "7b535899-eedf-4144-9dbc-ca06704050c6",
+      "name": "Extract Company Text"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Google Sheets Trigger').item.json[\"Company URL\"] + \"/careers\" }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "7e4bd38e-4119-43e0-8e05-f73cc07e6ce7",
+      "name": "Get Careers Page"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "careers_text",
+              "cssSelector": "body"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        768,
+        0
+      ],
+      "id": "3a3e0224-5353-47c9-a683-0d8b2a23c189",
+      "name": "Extract Careers Text"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{\n\"You are a B2B company research agent.\\n\\n\" +\n\"Contact Name: \" + $('Google Sheets Trigger').first().json[\"Contact Name\"] + \"\\n\" +\n\"Contact Title: \" + $('Google Sheets Trigger').first().json[\"Title\"] + \"\\n\" +\n\"Company URL: \" + $('Google Sheets Trigger').first().json[\"Company URL\"] + \"\\n\\n\" +\n\"COMPANY WEBSITE INFORMATION:\\n\" +\n$('Extract Company Text').first().json.company_text + \"\\n\\n\" +\n\"CAREERS PAGE INFORMATION:\\n\" +\n$('Extract Careers Text').first().json.careers_text + \"\\n\\n\" +\n\"Analyze the company using the information above.\\n\\n\" +\n\"Provide:\\n\" +\n\"1. Company Name\\n\" +\n\"2. Industry\\n\" +\n\"3. What the company does\\n\" +\n\"4. Main products or services\\n\" +\n\"5. Recent milestones or growth signals\\n\" +\n\"6. Current hiring priorities\\n\" +\n\"7. Possible business pain points\\n\" +\n\"8. One strong personalization hook for sales outreach\\n\\n\" +\n\"Rules:\\n\" +\n\"- Use the actual website and careers information provided.\\n\" +\n\"- Do not invent facts.\\n\" +\n\"- If something cannot be determined, write Not available.\\n\" +\n\"- Keep the analysis concise.\"\n}}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        992,
+        0
+      ],
+      "id": "647f962a-f325-4f6f-8fa3-cc0cb68101be",
+      "name": "Company Context Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a B2B sales copywriting agent.\n\nContact Name:\n{{ $('Google Sheets Trigger').first().json[\"Contact Name\"] }}\n\nContact Title:\n{{ $('Google Sheets Trigger').first().json[\"Title\"] }}\n\nCompany URL:\n{{ $('Google Sheets Trigger').first().json[\"Company URL\"] }}\n\nCOMPANY RESEARCH:\n{{ $('Company Context Agent').first().json.output }}\n\nCreate a personalized B2B cold outreach email.\n\nRequirements:\n1. Write exactly 3 short paragraphs.\n2. Address the recipient by name.\n3. Mention one specific observation from the company research.\n4. Connect it to a possible business pain point.\n5. Explain how our solution can help.\n6. End with a simple call to action.\n7. Keep the tone professional and natural.\n8. Do not invent information.\n9. Do not use \"I hope you're doing well.\"\n10. Return only the email body.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1360,
+        0
+      ],
+      "id": "1d36fccd-607f-4bf4-b591-d2a26a03fdef",
+      "name": "Personalized Email Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1232,
+        208
+      ],
+      "id": "f019669f-cc94-4a7b-8347-0f65d259e1a7",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "t3Q1qwPU9MHv6uck",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8fb5001f-58ac-4fc1-a722-fd1534c1b802",
+              "name": "Company Info",
+              "value": "={{ $('Extract Company Text').first().json.company_text }}",
+              "type": "string"
+            },
+            {
+              "id": "61c99075-3dd1-4014-84aa-6bc1503443e7",
+              "name": "Company Analysis",
+              "value": "={{ $('Company Context Agent').first().json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "3d2a5f86-0112-447e-ac74-b4ef89565d18",
+              "name": "Email Draft",
+              "value": "={{ $('Personalized Email Agent').first().json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "b9aaa6e8-9207-44e5-848b-fbf33420453e",
+              "name": "Status",
+              "value": "Pending Human Approval",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1728,
+        0
+      ],
+      "id": "0abb0422-0c0c-418d-8366-3df98c10757c",
+      "name": "Prepare Sheet Update"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1sysjzGzV4MxMv89gTWMw_WW0R-SaZUlp6F7Qa1fSjh0",
+          "mode": "list",
+          "cachedResultName": "B2B Sales Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sysjzGzV4MxMv89gTWMw_WW0R-SaZUlp6F7Qa1fSjh0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sysjzGzV4MxMv89gTWMw_WW0R-SaZUlp6F7Qa1fSjh0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Contact Name": "={{ $('Google Sheets Trigger').item.json[\"Contact Name\"] }}",
+            "Title": "={{ $('Google Sheets Trigger').item.json[\"Title\"] }}",
+            "Company URL": "={{ $('Google Sheets Trigger').item.json[\"Company URL\"] }}",
+            "Company Info": "={{ $('Prepare Sheet Update').first().json[\"Company Info\"] }}",
+            "Company Analysis": "={{ $('Prepare Sheet Update').first().json[\"Company Analysis\"] }}",
+            "Email Draft": "={{ $('Prepare Sheet Update').first().json[\"Email Draft\"] }}",
+            "Status": "Pending Human Approval"
+          },
+          "matchingColumns": [
+            "Contact Name"
+          ],
+          "schema": [
+            {
+              "id": "Contact Name",
+              "displayName": "Contact Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company URL",
+              "displayName": "Company URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company Info",
+              "displayName": "Company Info",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company Analysis",
+              "displayName": "Company Analysis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email Draft",
+              "displayName": "Email Draft",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1952,
+        0
+      ],
+      "id": "350fe880-e098-4191-ab94-81a8dec19315",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "NCTKNAwc8wYYMdEB",
+          "name": "Google Sheets account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Company Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Company Context Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Company Website": {
+      "main": [
+        [
+          {
+            "node": "Extract Company Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Company Text": {
+      "main": [
+        [
+          {
+            "node": "Get Careers Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Careers Page": {
+      "main": [
+        [
+          {
+            "node": "Extract Careers Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Careers Text": {
+      "main": [
+        [
+          {
+            "node": "Company Context Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Company Context Agent": {
+      "main": [
+        [
+          {
+            "node": "Personalized Email Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Personalized Email Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personalized Email Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sheet Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sheet Update": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5052b78f-dc09-44ba-89b5-56534122ea38",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d4cb0d240c40937e3260b1c60778115c210796daf8a75c4be10f1886082bca52"
+  },
+  "nodeGroups": [],
+  "id": "ae2ZqYtSacbaz7V9",
+  "tags": []
+}
