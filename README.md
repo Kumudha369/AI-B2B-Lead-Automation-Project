@@ -238,7 +238,7 @@ AI-B2B-Lead-Automation/
 This project was collaboratively developed by:
 
 - **Kumudha V** – B.Tech, Artificial Intelligence and Data Science, Kongu Engineering College
-- **[Teammate Name]** – Project Contributor
+- **[lITHIKA]** – Project Contributor
 
 Both contributors collaborated on developing the AI-powered lead research and personalized outreach automation workflow.
 
